@@ -82,7 +82,8 @@ def set_option_defaults(run_env: dict) -> dict:
     # -----------------------------------------------------------------------------------------------------------------------------
     # --- Set Option Defaults
     # -----------------------------------------------------------------------------------------------------------------------------
-    option_defaults: dict = {"Bank_Dir": run_env["Bank_Dir"], "Year": run_env["Year"], "Month": run_env["Month"]}
+    option_defaults: dict = {"Bank_Dir": run_env["Bank_Dir"], "Year": run_env["Year"], "Month": run_env["Month"], 
+                             "Account": "Current"}
     return option_defaults
 
 
@@ -103,21 +104,32 @@ def process_args(args: list, options: dict):
     iArg: int = 0
     print("len of Args:", len(args))
     for arg in args:
-        print("----- Arg ", arg)
+        if zDebug:
+            print("----- Arg ", arg)
         match arg:
             case '-y':
-                print("Arg ", iArg, "Set Year")
+                if zDebug:
+                    print("Arg ", iArg, "Set Year")
                 options["Year"] = args[iArg + 1]
             case '-m':
-                print("Arg ", iArg, "Set Month")
+                if zDebug:
+                    print("Arg ", iArg, "Set Month")
                 month_part: str = args[iArg + 1]
                 month_found: str = check_month(month_part)
                 if month_found != "":
                     options["Month"] = month_found
-                    print("Month set to:", month_found)
+                    if zDebug:
+                        print("Month set to:", month_found)
                 else:
-                    print("Error:", month_part, "does not uniquely identify a month.")
+                    if zDebug:
+                        print("Error:", month_part, "does not uniquely identify a month.")
                     sys.exit(1)
+            case '-a':
+                    account_name: str = args[iArg + 1]
+                    options["Account"] = account_name
+                    if zDebug:
+                        print("Account Name:", account_name)
+                
         iArg += 1 
 
 def check_month(user_month: str) -> str:
@@ -147,7 +159,7 @@ def main():
     some_dir: str = Path('/')
     print("Some Dir:", some_dir)
 
-    args: list = get_args()
+    #args: list = get_args()
     options: dict = set_option_defaults(run_env)
 
     print("Args = ", sys.argv)
@@ -161,7 +173,7 @@ def main():
     files:list = os.listdir()
     print("Files in Current Directory:")
     for file in files:
-        i: int = file.find("Current")
+        i: int = file.find(options["Account"])
         if i != -1:
             #bank_dir = bank_dir + "/" + file
             #os.chdir(bank_dir)
