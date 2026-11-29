@@ -88,7 +88,7 @@ def main():
             sys.exit(1)
         account_name:str = args[1]
     else:
-        account_name:str = "Current_NatWest.csv"
+        account_name:str = "Current_NatWest.csv" # --- For testing in VSCode, set the account name here.
 
     files:list = os.listdir()
     print("Files in Current Directory:")
@@ -97,10 +97,13 @@ def main():
         if i != -1:
             print(file)
 
+    amounts: list = []
+
     with open(account_name, "r") as f:
         data = csv.DictReader(f)
         for row in data:
-            print(row)
+            amounts.append(row["Value"])
+            print(amounts[-1])
 
 if __name__ == "__main__":
     main()
