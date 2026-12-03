@@ -8,6 +8,15 @@ import csv
 # ---------------------------------------------------------------------------------------------------------------------------------
 zDebug: bool = True
 slash: str = os.sep
+bank_name_dict: dict = {
+    "Current": "NatWest",
+    "Joint": "Lloyds"
+}
+gnu_name_list: list = [
+    "Current",
+    "Joint"
+]
+acc_pkg_name: str = "Gnu"
 
 def get_os():
     # --- Get Operating System
@@ -17,8 +26,6 @@ def get_os():
     if zDebug:
         print("Operating System:", sys_type)
     return sys_type
-
-
 
 
 def get_run_env() -> dict:
@@ -65,9 +72,73 @@ def get_args() -> list:
     # --- Get Command Line Arguments
     # -----------------------------------------------------------------------------------------------------------------------------
     args: list = sys.argv
+    if len(args) == 1 or len(args) > 2:
+        print("Usage: python csv_chx.py <account_name>")
+        print("or: python csv_chx.py <account_name_NatWest> <account_name_Gnu>")
+        sys.exit(1)
+    
     if zDebug:
         print("Command Line Arguments:", args[1:])
     return args
+
+
+def get_file_names(args: list) -> tuple:
+    # -----------------------------------------------------------------------------------------------------------------------------
+    # --- Get File Names
+    # -----------------------------------------------------------------------------------------------------------------------------
+    if len(args) == 2: # --- If only one argument is provided, assume it's the account name and construct the file names.
+        account_name:str = args[1]
+        check_valid_account_name(account_name)
+
+        bank_name:str = bank_name_dict[account_name]
+        account_data_bank:str = account_name + "_" + bank_name + ".csv"
+        account_data_local:str = account_name + "_" + acc_pkg_name + ".csv"
+
+    if len(args) == 3: # --- If two arguments are provided, assume they are the full file names.
+        account_data_bank:str = args[1]
+        account_data_local:str = args[2]
+
+    check_file_exists(account_data_bank)
+    check_file_exists(account_data_local)
+
+    return account_data_bank, account_data_local
+
+
+def check_file_exists(file_name: str) -> bool:
+    # -----------------------------------------------------------------------------------------------------------------------------
+    # --- Check if File Exists
+    # -----------------------------------------------------------------------------------------------------------------------------
+    if os.path.isfile(file_name):
+        # print(f"File '{file_name}' exists.")
+        return True
+    else:
+        print(f"File '{file_name}' does not exist.")
+        sys.exit(1)
+        return False
+
+
+def check_valid_account_name(account_name: str) -> bool:
+    # -----------------------------------------------------------------------------------------------------------------------------
+    # --- Check if Account Name is Valid
+    # -----------------------------------------------------------------------------------------------------------------------------
+    if account_name in bank_name_dict:
+        return True
+    else:
+        print(f"Invalid account name '{account_name}'. Valid names are: {list(bank_name_dict.keys())}")
+        sys.exit(1)
+        return False
+
+
+def read_csv_file(file_name: str) -> list:
+    # -----------------------------------------------------------------------------------------------------------------------------
+    # --- Read CSV File and Return List of Rows
+    # -----------------------------------------------------------------------------------------------------------------------------
+    rows: list = []
+    with open(file_name, "r") as f:
+        data = csv.DictReader(f)
+        for row in data:
+            rows.append(row)
+    return rows
 
 
 def main():
@@ -78,32 +149,48 @@ def main():
     run_env: dict = get_run_env()
     print("Run Environment:", run_env)
 
-    args: list = get_args()
 
     os.chdir(run_env["Bank_Dir"])
 
     if not run_env["In_VSCode"]:
-        if len(args) < 2:
-            print("Usage: python csv_chx.py <account_name>")
-            sys.exit(1)
-        account_name:str = args[1]
+        args: list = get_args()
+        account_data_bank, account_data_local = get_file_names(args)
     else:
-        account_name:str = "Current_NatWest.csv" # --- For testing in VSCode, set the account name here.
+        account_data_bank, account_data_local  = "Current_NatWest.csv" , "Current_Gnu.csv" # --- For testing in VSCode, set the account name here.
 
     files:list = os.listdir()
     print("Files in Current Directory:")
     for file in files:
-        i: int = file.find(account_name)
+        i: int = file.find(account_data_bank)
         if i != -1:
             print(file)
 
-    amounts: list = []
+    amounts_bank: list = []
+    amounts_local: dict = {"Full Name": [], "Account Name": [], "Amount": []}
 
-    with open(account_name, "r") as f:
-        data = csv.DictReader(f)
-        for row in data:
-            amounts.append(row["Value"])
-            print(amounts[-1])
+    account_data_bank_rows = read_csv_file(account_data_bank)
+    account_data_local_rows = read_csv_file(account_data_local)
+
+    for row in account_data_local_rows:
+        full_account_name = row["Full Account Name"]
+        date = row["Date"]
+        payment_type =row["Number"]
+        for acc in gnu_name_list:
+            if full_account_name.find(str(acc)) != -1 and payment_type != "Transfer":
+                print(f"Match found: {date} has {full_account_name} and {acc}")
+            
+
+
+
+
+    for row in account_data_bank_rows:
+        amounts_bank.append(row["Value"])
+        #print(amounts_bank[-1])
+
+    for row in account_data_local_rows:
+        amounts_local["Full Name"].append(row["Full Account Name"])
+        amounts_local["Amount"].append(row["Amount Num."])
+        #print(amounts_local["Amount"][-1])
 
 if __name__ == "__main__":
     main()
