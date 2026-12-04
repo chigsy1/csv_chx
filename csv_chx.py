@@ -141,6 +141,34 @@ def read_csv_file(file_name: str) -> list:
     return rows
 
 
+
+
+def get_csv_account_name(csv_data: list) -> str:
+    # -----------------------------------------------------------------------------------------------------------------------------
+    # --- Get Account Name from CSV Data
+    # -----------------------------------------------------------------------------------------------------------------------------
+    if len(csv_data) == 0:
+        print("CSV data is empty.")
+        sys.exit(1)
+    
+    zFound: bool = False
+    for row in csv_data:
+        account_name = row["Account Name"]
+        payment_type =row["Number"]
+        for acc in gnu_name_list:
+            if account_name.find(str(acc)) != -1 and payment_type != "Transfer":
+                print(f"Match found:{acc}")
+                zFound = True
+                account_name: str= acc
+                break
+        if zFound:
+            break
+    if zFound:
+        return account_name
+    else:
+        print("No matching account name found in CSV data.")
+        sys.exit(1)
+
 def main():
 
     program_name:str = sys.argv[0]
@@ -166,31 +194,29 @@ def main():
             print(file)
 
     amounts_bank: list = []
-    amounts_local: dict = {"Full Name": [], "Account Name": [], "Amount": []}
+    amounts_local: dict = {"Date": [], "Amount": [], "Matched": []}
 
-    account_data_bank_rows = read_csv_file(account_data_bank)
-    account_data_local_rows = read_csv_file(account_data_local)
+    account_data_bank_rows: list = read_csv_file(account_data_bank)
+    account_data_local_rows: list = read_csv_file(account_data_local)
 
-    for row in account_data_local_rows:
-        full_account_name = row["Full Account Name"]
-        date = row["Date"]
-        payment_type =row["Number"]
-        for acc in gnu_name_list:
-            if full_account_name.find(str(acc)) != -1 and payment_type != "Transfer":
-                print(f"Match found: {date} has {full_account_name} and {acc}")
-            
+    account_name: str = get_csv_account_name(account_data_local_rows)
 
-
-
-
+    # --- Load Bank CSV data into a list.
     for row in account_data_bank_rows:
         amounts_bank.append(row["Value"])
         #print(amounts_bank[-1])
 
+    # --- Load GNU CSV data into a list.
     for row in account_data_local_rows:
-        amounts_local["Full Name"].append(row["Full Account Name"])
-        amounts_local["Amount"].append(row["Amount Num."])
-        #print(amounts_local["Amount"][-1])
+        #amounts_local["Full Name"].append(row["Full Account Name"])
+        if row["Account Name"] == account_name: # --- Gnu's double entry book-keeping system show xactions as credit and debit, only want the main account side.
+            amounts_local["Amount"].append(row["Amount Num."])
+            amounts_local["Date"].append(row["Date"])
+            #amounts_local["Matched"].append(True if row["Amount Num."] in amounts_bank else False)
+            #print(amounts_local["Amount"][-1])
+
+    N_amount_matches = sum(amnt in amounts_local["Amount"] for amnt in amounts_bank)
+    print(f"Number of matching amounts: {N_amount_matches} out of {len(amounts_bank)}")
 
 if __name__ == "__main__":
     main()
