@@ -2,7 +2,6 @@
 # --- csv_chx.py
 # --- Compare bank CSV file with local GnuCash CSV file, and report on matching and non-matching transactions.
 # 
-# --- Version 0.0.0
 # --- Basic working version.  Outputs non-matching entries from Banks and ambiguous amounts in Gnu.
 # ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -10,6 +9,7 @@ import os
 import platform
 import sys
 import csv
+from version import __version__
 
 # ---------------------------------------------------------------------------------------------------------------------------------
 # --- Global Variables
@@ -81,6 +81,7 @@ def get_args() -> list:
     # -----------------------------------------------------------------------------------------------------------------------------
     args: list = sys.argv
     if len(args) == 1 or len(args) > 2:
+        print("Version:", __version__)
         print("Usage: python csv_chx.py <account_name>")
         print("or: python csv_chx.py <account_name_NatWest> <account_name_Gnu>")
         sys.exit(1)
