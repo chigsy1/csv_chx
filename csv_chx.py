@@ -205,7 +205,6 @@ def get_accounts_data(file_names: list) -> list:
     return bank_records, local_records
 
 
-
 def get_csv_account_name(csv_data: list) -> str:
     # -----------------------------------------------------------------------------------------------------------------------------
     # --- Get Account Name from CSV Data
@@ -232,6 +231,35 @@ def get_csv_account_name(csv_data: list) -> str:
         print("No matching account name found in CSV data.")
         sys.exit(1)
 
+
+def match_amounts(records: list) -> int:
+    [bank_records, local_records] = records
+
+    for b_recd in bank_records:
+        # --- Count how many times the bank amount matches local amounts.
+        for l_recd in local_records:
+            if b_recd["Amount"] == l_recd["Amount"]:
+                b_recd["Matches"] += 1
+    
+        for b_recd1 in bank_records:
+            if b_recd["Amount"] == b_recd1["Amount"]:
+                # print(f"Duplicate bank amount found: {b_recd['Amount']} on {b_recd['Date']}")
+                b_recd["Duplicates1"] += 1
+    
+        match b_recd["Matches"]:
+            case 0:
+                print(f"--- Bank amount {b_recd['Amount']} on {b_recd['Date']} for {b_recd['Description']} not found in local amounts.")
+            case 1:
+                #print(f"Bank amount {b_recd['Amount']} matched in local amounts.")
+                record_bank["Matches"].append(b_recd["Matches"])
+            case _:
+                if b_recd["Duplicates1"] != b_recd['Matches']:
+                    print(f"--- Bank amount {b_recd['Amount']} on {b_recd['Date']} matched {b_recd['Matches']} times in local amounts,{b_recd['Duplicates1']} times in bank amounts.")
+    
+    N_amount_matches = sum(recd in record_local["Amount"] for recd in record_bank["Amount"])
+    print(f"--- Number of matching amounts: {N_amount_matches} out of {len(record_bank['Amount'])} bank amounts.   ")
+    
+    return 0
 
 def main():
 
@@ -263,30 +291,8 @@ def main():
     # --- Use the debit or credit amounts as the main way to match transactions between the bank and local CSV files. 
 
     # --- Find unique and non-unique matching Amounts.
-    for b_recd in bank_records:
-        # --- Count how many times the bank amount matches local amounts.
-        for l_recd in local_records:
-            if b_recd["Amount"] == l_recd["Amount"]:
-                b_recd["Matches"] += 1
-
-        for b_recd1 in bank_records:
-            if b_recd["Amount"] == b_recd1["Amount"]:
-                # print(f"Duplicate bank amount found: {b_recd['Amount']} on {b_recd['Date']}")
-                b_recd["Duplicates1"] += 1
-
-        match b_recd["Matches"]:
-            case 0:
-                print(f"Bank amount {b_recd['Amount']} on {b_recd['Date']} for {b_recd['Description']} not found in local amounts.")
-            case 1:
-                #print(f"Bank amount {b_recd['Amount']} matched in local amounts.")
-                record_bank["Matches"].append(b_recd["Matches"])
-            case _:
-                if b_recd["Duplicates1"] != b_recd['Matches']:
-                    print(f"Bank amount {b_recd['Amount']} on {b_recd['Date']} matched {b_recd['Matches']} times in local amounts,{b_recd['Duplicates1']} times in bank amounts.")
-
-    N_amount_matches = sum(recd in record_local["Amount"] for recd in record_bank["Amount"])
-    print(f"Number of matching amounts: {N_amount_matches} out of {len(record_bank['Amount'])} bank amounts.   ")
-
+    match_amounts([bank_records, local_records])
+ 
 if __name__ == "__main__":
     main()
 
