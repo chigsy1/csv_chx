@@ -1,3 +1,11 @@
+# ---------------------------------------------------------------------------------------------------------------------------------
+# --- csv_chx.py
+# --- Compare bank CSV file with local GnuCash CSV file, and report on matching and non-matching transactions.
+# 
+# --- Version 0.0.0
+# --- Basic working version.  Outputs non-matching entries from Banks and ambiguous amounts in Gnu.
+# ---------------------------------------------------------------------------------------------------------------------------------
+
 import os 
 import platform
 import sys
@@ -141,8 +149,6 @@ def read_csv_file(file_name: str) -> list:
     return rows
 
 
-
-
 def get_csv_account_name(csv_data: list) -> str:
     # -----------------------------------------------------------------------------------------------------------------------------
     # --- Get Account Name from CSV Data
@@ -169,22 +175,25 @@ def get_csv_account_name(csv_data: list) -> str:
         print("No matching account name found in CSV data.")
         sys.exit(1)
 
+
 def main():
 
     program_name:str = sys.argv[0]
     print("Program Name:", program_name)
 
+    # --- Get run environment.
     run_env: dict = get_run_env()
     print("Run Environment:", run_env)
 
-
     os.chdir(run_env["Bank_Dir"])
 
+    # --- For development purposes, if running in VSCode, set the account name here. Otherwise, get it from command line arguments.
     if not run_env["In_VSCode"]:
         args: list = get_args()
         account_data_bank, account_data_local = get_file_names(args)
     else:
         account_data_bank, account_data_local  = "Current_NatWest.csv" , "Current_Gnu.csv" # --- For testing in VSCode, set the account name here.
+
 
     files:list = os.listdir()
     print("Files in Current Directory:")
@@ -193,30 +202,78 @@ def main():
         if i != -1:
             print(file)
 
-    amounts_bank: list = []
-    amounts_local: dict = {"Date": [], "Amount": [], "Matched": []}
+    # --- Use the debit or credit amounts as the main way to match transactions between the bank and local CSV files. 
 
+    # --- Create dictionaries to hold the bank and local records, and build them up into lists of records from bank and Gnu.
+    record_bank: dict = {"Date": [], "Amount": [], "Type": [], "Description": [], "Matches": [], "Duplicates1": []}
+    record_local: dict = {"Date": [], "Amount": [], "Matches": [], "Duplicates1": []}
+
+    bank_records: list = []
+    local_records: list = []
+
+    # --- Read CSV files into lists of dictionaries, and then get which account is being checked from the GNU CSV file. 
     account_data_bank_rows: list = read_csv_file(account_data_bank)
     account_data_local_rows: list = read_csv_file(account_data_local)
 
     account_name: str = get_csv_account_name(account_data_local_rows)
 
-    # --- Load Bank CSV data into a list.
+    # --- Load Bank CSV data into a dictionary.
     for row in account_data_bank_rows:
-        amounts_bank.append(row["Value"])
-        #print(amounts_bank[-1])
+        bank_value: float = float(row["Value"])
+        bank_date: str = row["Date"]
+        bank_type: str = row["Type"]
+        bank_description: str = row["Description"]
+        bank_matches: int = 0
+        bank_duplicates: int = 0
+        record_bank["Date"].append(bank_date)
+        record_bank["Amount"].append(bank_value)
+        record_bank["Type"].append(bank_type)
+        record_bank["Description"].append(bank_description)
+        record_bank["Matches"].append(bank_matches)
+        record_bank["Duplicates1"].append(bank_duplicates)
 
-    # --- Load GNU CSV data into a list.
+        bank_records.append({"Date": bank_date, "Amount": bank_value, "Type": bank_type, "Description": bank_description, "Matches": bank_matches, "Duplicates1": bank_duplicates})
+        #print(f"Bank date: {record_bank['Date'][-1]}, Bank amount: {record_bank['Amount'][-1]}")
+
+    # --- Load GNU CSV data into a dictionary.
     for row in account_data_local_rows:
         #amounts_local["Full Name"].append(row["Full Account Name"])
-        if row["Account Name"] == account_name: # --- Gnu's double entry book-keeping system show xactions as credit and debit, only want the main account side.
-            amounts_local["Amount"].append(row["Amount Num."])
-            amounts_local["Date"].append(row["Date"])
-            #amounts_local["Matched"].append(True if row["Amount Num."] in amounts_bank else False)
-            #print(amounts_local["Amount"][-1])
+        if row["Account Name"] == account_name: # --- Gnu's double entry book-keeping system shows xactions as source and xfer accounts, only want the source account side.
+            local_value: float = float(row["Amount Num."])
+            local_date: str = row["Date"]
+            local_matches: int = 0
+            local_duplicates: int = 0
+            record_local["Amount"].append(local_value)
+            record_local["Date"].append(local_date)
+            record_local["Matches"].append(local_matches)
+            record_local["Duplicates1"].append(local_duplicates)
 
-    N_amount_matches = sum(amnt in amounts_local["Amount"] for amnt in amounts_bank)
-    print(f"Number of matching amounts: {N_amount_matches} out of {len(amounts_bank)}")
+            local_records.append({"Date": local_date, "Amount": local_value, "Matches": local_matches, "Duplicates1": local_duplicates})
+
+    # --- Find unique and non-unique matching Amounts.
+    for b_recd in bank_records:
+        # --- Count how many times the bank amount matches local amounts.
+        for l_recd in local_records:
+            if b_recd["Amount"] == l_recd["Amount"]:
+                b_recd["Matches"] += 1
+
+        for b_recd1 in bank_records:
+            if b_recd["Amount"] == b_recd1["Amount"]:
+                # print(f"Duplicate bank amount found: {b_recd['Amount']} on {b_recd['Date']}")
+                b_recd["Duplicates1"] += 1
+
+        match b_recd["Matches"]:
+            case 0:
+                print(f"Bank amount {b_recd['Amount']} on {b_recd['Date']} for {b_recd['Description']} not found in local amounts.")
+            case 1:
+                #print(f"Bank amount {b_recd['Amount']} matched in local amounts.")
+                record_bank["Matches"].append(b_recd["Matches"])
+            case _:
+                if b_recd["Duplicates1"] != b_recd['Matches']:
+                    print(f"Bank amount {b_recd['Amount']} on {b_recd['Date']} matched {b_recd['Matches']} times in local amounts,{b_recd['Duplicates1']} times in bank amounts.")
+
+    N_amount_matches = sum(recd in record_local["Amount"] for recd in record_bank["Amount"])
+    print(f"Number of matching amounts: {N_amount_matches} out of {len(record_bank['Amount'])} bank amounts.   ")
 
 if __name__ == "__main__":
     main()
