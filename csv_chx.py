@@ -26,6 +26,13 @@ gnu_name_list: list = [
 ]
 acc_pkg_name: str = "Gnu"
 
+ # --- Dictionaries to hold the bank and local records, to be built up into lists of records from bank and Gnu.
+record_bank: dict = {"Date": [], "Amount": [], "Type": [], "Description": [], "Matches": [], "Duplicates1": []}
+record_local: dict = {"Date": [], "Amount": [], "Matches": [], "Duplicates1": []}
+bank_records: list = []
+local_records: list = []
+
+
 def get_os():
     # --- Get Operating System
     sys_type:str = platform.system()
@@ -150,6 +157,55 @@ def read_csv_file(file_name: str) -> list:
     return rows
 
 
+def get_accounts_data(file_names: list) -> list:
+
+    print(f"Reading CSV files: {file_names}")
+
+    [account_data_bank, account_data_local] = file_names
+
+    # --- Read CSV files into lists of dictionaries, and then get which account is being checked from the GNU CSV file. 
+    account_data_bank_rows: list = read_csv_file(account_data_bank)
+    account_data_local_rows: list = read_csv_file(account_data_local)
+
+    account_name: str = get_csv_account_name(account_data_local_rows)
+
+    # --- Load Bank CSV data into a dictionary.
+    for row in account_data_bank_rows:
+        bank_value: float = float(row["Value"])
+        bank_date: str = row["Date"]
+        bank_type: str = row["Type"]
+        bank_description: str = row["Description"]
+        bank_matches: int = 0
+        bank_duplicates: int = 0
+        record_bank["Date"].append(bank_date)
+        record_bank["Amount"].append(bank_value)
+        record_bank["Type"].append(bank_type)
+        record_bank["Description"].append(bank_description)
+        record_bank["Matches"].append(bank_matches)
+        record_bank["Duplicates1"].append(bank_duplicates)
+
+        bank_records.append({"Date": bank_date, "Amount": bank_value, "Type": bank_type, "Description": bank_description, "Matches": bank_matches, "Duplicates1": bank_duplicates})
+        #print(f"Bank date: {record_bank['Date'][-1]}, Bank amount: {record_bank['Amount'][-1]}")
+
+    # --- Load GNU CSV data into a dictionary.
+    for row in account_data_local_rows:
+        #amounts_local["Full Name"].append(row["Full Account Name"])
+        if row["Account Name"] == account_name: # --- Gnu's double entry book-keeping system shows xactions as source and xfer accounts, only want the source account side.
+            local_value: float = float(row["Amount Num."])
+            local_date: str = row["Date"]
+            local_matches: int = 0
+            local_duplicates: int = 0
+            record_local["Amount"].append(local_value)
+            record_local["Date"].append(local_date)
+            record_local["Matches"].append(local_matches)
+            record_local["Duplicates1"].append(local_duplicates)
+
+            local_records.append({"Date": local_date, "Amount": local_value, "Matches": local_matches, "Duplicates1": local_duplicates})
+
+    return bank_records, local_records
+
+
+
 def get_csv_account_name(csv_data: list) -> str:
     # -----------------------------------------------------------------------------------------------------------------------------
     # --- Get Account Name from CSV Data
@@ -195,6 +251,7 @@ def main():
     else:
         account_data_bank, account_data_local  = "Current_NatWest.csv" , "Current_Gnu.csv" # --- For testing in VSCode, set the account name here.
 
+    bank_records, local_records = get_accounts_data([account_data_bank, account_data_local])
 
     files:list = os.listdir()
     print("Files in Current Directory:")
@@ -204,52 +261,6 @@ def main():
             print(file)
 
     # --- Use the debit or credit amounts as the main way to match transactions between the bank and local CSV files. 
-
-    # --- Create dictionaries to hold the bank and local records, and build them up into lists of records from bank and Gnu.
-    record_bank: dict = {"Date": [], "Amount": [], "Type": [], "Description": [], "Matches": [], "Duplicates1": []}
-    record_local: dict = {"Date": [], "Amount": [], "Matches": [], "Duplicates1": []}
-
-    bank_records: list = []
-    local_records: list = []
-
-    # --- Read CSV files into lists of dictionaries, and then get which account is being checked from the GNU CSV file. 
-    account_data_bank_rows: list = read_csv_file(account_data_bank)
-    account_data_local_rows: list = read_csv_file(account_data_local)
-
-    account_name: str = get_csv_account_name(account_data_local_rows)
-
-    # --- Load Bank CSV data into a dictionary.
-    for row in account_data_bank_rows:
-        bank_value: float = float(row["Value"])
-        bank_date: str = row["Date"]
-        bank_type: str = row["Type"]
-        bank_description: str = row["Description"]
-        bank_matches: int = 0
-        bank_duplicates: int = 0
-        record_bank["Date"].append(bank_date)
-        record_bank["Amount"].append(bank_value)
-        record_bank["Type"].append(bank_type)
-        record_bank["Description"].append(bank_description)
-        record_bank["Matches"].append(bank_matches)
-        record_bank["Duplicates1"].append(bank_duplicates)
-
-        bank_records.append({"Date": bank_date, "Amount": bank_value, "Type": bank_type, "Description": bank_description, "Matches": bank_matches, "Duplicates1": bank_duplicates})
-        #print(f"Bank date: {record_bank['Date'][-1]}, Bank amount: {record_bank['Amount'][-1]}")
-
-    # --- Load GNU CSV data into a dictionary.
-    for row in account_data_local_rows:
-        #amounts_local["Full Name"].append(row["Full Account Name"])
-        if row["Account Name"] == account_name: # --- Gnu's double entry book-keeping system shows xactions as source and xfer accounts, only want the source account side.
-            local_value: float = float(row["Amount Num."])
-            local_date: str = row["Date"]
-            local_matches: int = 0
-            local_duplicates: int = 0
-            record_local["Amount"].append(local_value)
-            record_local["Date"].append(local_date)
-            record_local["Matches"].append(local_matches)
-            record_local["Duplicates1"].append(local_duplicates)
-
-            local_records.append({"Date": local_date, "Amount": local_value, "Matches": local_matches, "Duplicates1": local_duplicates})
 
     # --- Find unique and non-unique matching Amounts.
     for b_recd in bank_records:
