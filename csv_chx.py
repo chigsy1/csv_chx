@@ -15,6 +15,7 @@ from version import __version__
 # --- Global Variables
 # ---------------------------------------------------------------------------------------------------------------------------------
 zDebug: bool = True
+find_fail: int = -1
 slash: str = os.sep
 bank_name_dict: dict = {
     "Current": "NatWest",
@@ -232,6 +233,35 @@ def get_csv_account_name(csv_data: list) -> str:
         sys.exit(1)
 
 
+def format_currency(amount: float) -> str:
+    if amount >= 0:
+        return '+£{:,.2f}'.format(amount)
+    else:
+        return '-£{:,.2f}'.format(abs(amount))
+
+
+def extract_description(type: str, description: str) -> str:
+    # -----------------------------------------------------------------------------------------------------------------------------
+    # --- Extract Description from Bank CSV Data
+    # -----------------------------------------------------------------------------------------------------------------------------
+    if description is None:
+        return ""
+
+    if type == "POS":
+        # --- For POS transactions, extract the description between the first and second commas.
+        first_comma_index = description.find(",")
+        if first_comma_index != find_fail:
+            second_comma_index = description.find(",", first_comma_index + 1)
+            if second_comma_index != find_fail:
+                return description[first_comma_index + 1:second_comma_index].strip().title()
+            else:
+                return description[first_comma_index + 1:].strip().title()
+        else:
+            return description.strip()
+
+    return description
+
+
 def match_amounts(records: list) -> int:
     [bank_records, local_records] = records
 
@@ -245,16 +275,18 @@ def match_amounts(records: list) -> int:
             if b_recd["Amount"] == b_recd1["Amount"]:
                 # print(f"Duplicate bank amount found: {b_recd['Amount']} on {b_recd['Date']}")
                 b_recd["Duplicates1"] += 1
+
+        description: str = extract_description(b_recd["Type"], b_recd["Description"])  
     
         match b_recd["Matches"]:
             case 0:
-                print(f"--- Bank amount {b_recd['Amount']} on {b_recd['Date']} for {b_recd['Description']} not found in local amounts.")
+                print(f"--- Bank amount {format_currency(b_recd['Amount'])}  on {b_recd['Date']}  for  {description}  -- not found in local amounts.")
             case 1:
                 #print(f"Bank amount {b_recd['Amount']} matched in local amounts.")
                 record_bank["Matches"].append(b_recd["Matches"])
             case _:
                 if b_recd["Duplicates1"] != b_recd['Matches']:
-                    print(f"--- Bank amount {b_recd['Amount']} on {b_recd['Date']} matched {b_recd['Matches']} times in local amounts,{b_recd['Duplicates1']} times in bank amounts.")
+                    print(f"--- Bank amount {format_currency(b_recd['Amount'])}  on {b_recd['Date']}  matched {b_recd['Matches']} times in local amounts,{b_recd['Duplicates1']} times in bank amounts.")
     
     N_amount_matches = sum(recd in record_local["Amount"] for recd in record_bank["Amount"])
     print(f"--- Number of matching amounts: {N_amount_matches} out of {len(record_bank['Amount'])} bank amounts.   ")
@@ -279,18 +311,10 @@ def main():
     else:
         account_data_bank, account_data_local  = "Current_NatWest.csv" , "Current_Gnu.csv" # --- For testing in VSCode, set the account name here.
 
+    # --- Get bank and local records from CSV files.
     bank_records, local_records = get_accounts_data([account_data_bank, account_data_local])
 
-    files:list = os.listdir()
-    print("Files in Current Directory:")
-    for file in files:
-        i: int = file.find(account_data_bank)
-        if i != -1:
-            print(file)
-
     # --- Use the debit or credit amounts as the main way to match transactions between the bank and local CSV files. 
-
-    # --- Find unique and non-unique matching Amounts.
     match_amounts([bank_records, local_records])
  
 if __name__ == "__main__":
