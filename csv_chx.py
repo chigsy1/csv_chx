@@ -34,7 +34,7 @@ bank_records: list = []
 local_records: list = []
 
 
-def get_os():
+def get_os() -> str:
     # --- Get Operating System
     sys_type:str = platform.system()
     if hasattr(sys, "getandroidapilevel"):  # - Workaround pydroid thinks it's on linux.'
@@ -85,7 +85,7 @@ def get_run_env() -> dict:
 
 def get_args() -> list:
     # -----------------------------------------------------------------------------------------------------------------------------
-    # --- Get Command Line Arguments
+    # --- Get Command Line Arguments as a list.  If no arguments are provided, print usage and exit.
     # -----------------------------------------------------------------------------------------------------------------------------
     args: list = sys.argv
     if len(args) == 1 or len(args) > 2:
@@ -101,7 +101,9 @@ def get_args() -> list:
 
 def get_file_names(args: list) -> tuple:
     # -----------------------------------------------------------------------------------------------------------------------------
-    # --- Get File Names
+    # --- Get file names of bank and local CSV files based on command line arguments.  If only one argument is provided, 
+    # --- assume it's the account name and construct the file names.  If two arguments are provided, assume they are the full 
+    # --- file names.
     # -----------------------------------------------------------------------------------------------------------------------------
     if len(args) == 2: # --- If only one argument is provided, assume it's the account name and construct the file names.
         account_name:str = args[1]
@@ -123,7 +125,7 @@ def get_file_names(args: list) -> tuple:
 
 def check_file_exists(file_name: str) -> bool:
     # -----------------------------------------------------------------------------------------------------------------------------
-    # --- Check if File Exists
+    # --- Check if supplied file name exists.
     # -----------------------------------------------------------------------------------------------------------------------------
     if os.path.isfile(file_name):
         # print(f"File '{file_name}' exists.")
@@ -136,7 +138,7 @@ def check_file_exists(file_name: str) -> bool:
 
 def check_valid_account_name(account_name: str) -> bool:
     # -----------------------------------------------------------------------------------------------------------------------------
-    # --- Check if Account Name is Valid
+    # --- Check if account name is valid
     # -----------------------------------------------------------------------------------------------------------------------------
     if account_name in bank_name_dict:
         return True
@@ -148,7 +150,7 @@ def check_valid_account_name(account_name: str) -> bool:
 
 def read_csv_file(file_name: str) -> list:
     # -----------------------------------------------------------------------------------------------------------------------------
-    # --- Read CSV File and Return List of Rows
+    # --- Read CSV file and return list of rows
     # -----------------------------------------------------------------------------------------------------------------------------
     rows: list = []
     with open(file_name, "r") as f:
@@ -208,19 +210,22 @@ def get_accounts_data(file_names: list) -> list:
 
 def get_csv_account_name(csv_data: list) -> str:
     # -----------------------------------------------------------------------------------------------------------------------------
-    # --- Get Account Name from CSV Data
+    # --- Get account name from (bank) CSV data
     # -----------------------------------------------------------------------------------------------------------------------------
     if len(csv_data) == 0:
         print("CSV data is empty.")
         sys.exit(1)
-    
+
+    # --- Check if the account name in the CSV data matches any of the valid account names in gnu_name_list. 
     zFound: bool = False
     for row in csv_data:
         account_name = row["Account Name"]
         payment_type =row["Number"]
         for acc in gnu_name_list:
-            if account_name.find(str(acc)) != -1 and payment_type != "Transfer":
-                print(f"Match found:{acc}")
+            if account_name.find(str(acc)) != find_fail and payment_type != "Transfer":
+                if zDebug:
+                    print(f"Match found:{acc}")
+
                 zFound = True
                 account_name: str= acc
                 break
@@ -234,6 +239,7 @@ def get_csv_account_name(csv_data: list) -> str:
 
 
 def format_currency(amount: float) -> str:
+    # --- Format amount as currency with £ sign and two decimal places, with + or - sign.
     if amount >= 0:
         return '+£{:,.2f}'.format(amount)
     else:
@@ -280,7 +286,7 @@ def match_amounts(records: list) -> int:
     
         match b_recd["Matches"]:
             case 0:
-                print(f"--- Bank amount {format_currency(b_recd['Amount'])}  on {b_recd['Date']}  for  {description}  -- not found in local amounts.")
+                print(f"--- Bank amount {format_currency(b_recd['Amount'])} \t on {b_recd['Date']}  for  {description}  -- not found in local amounts.")
             case 1:
                 #print(f"Bank amount {b_recd['Amount']} matched in local amounts.")
                 record_bank["Matches"].append(b_recd["Matches"])
